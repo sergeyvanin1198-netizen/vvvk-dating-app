@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Запись на услуги</title>
+    <script src="https://unpkg.com/@vkontakte/vk-bridge@1.0.0/dist/index.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            padding: 16px;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        
+        .service-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .service-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .service-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .service-price {
+            color: #4a90e2;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        
+        .service-duration {
+            color: #666;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            font-family: inherit;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #4a90e2;
+        }
+        
+        .time-slots {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 8px;
+        }
+        
+        .time-slot {
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .time-slot:hover {
+            border-color: #4a90e2;
+        }
+        
+        .time-slot.selected {
+            background: #4a90e2;
+            color: white;
+            border-color: #4a90e2;
+        }
+        
+        .time-slot.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .submit-btn {
+            width: 100%;
+            padding: 14px;
+            background: #4a90e2;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background 0.2s;
+        }
+        
+        .submit-btn:hover {
+            background: #357abd;
+        }
+        
+        .submit-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .success-message {
+            display: none;
+            text-align: center;
+            padding: 40px 20px;
+        }
+        
+        .success-message.active {
+            display: block;
+        }
+        
+        .success-icon {
+            font-size: 64px;
+            margin-bottom: 16px;
+        }
+        
+        .my-bookings {
+            margin-top: 30px;
+        }
+        
+        .booking-card {
+            background: white;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .booking-date {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        
+        .booking-service {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .cancel-btn {
+            background: #ff4444;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📅 Запись на услуги</h1>
+        
+        <div id="servicesList">
+            <div class="loading">Загрузка услуг...</div>
+        </div>
+        
+        <div class="my-bookings" id="myBookings" style="display: none;">
+            <h2>Мои записи</h2>
+            <div id="bookingsList"></div>
+        </div>
+    </div>
+    
+    <!-- Модальное окно записи -->
+    <div class="modal" id="bookingModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">Запись на услугу</div>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            
+            <div id="bookingForm">
+                <div class="form-group">
+                    <label>Услуга:</label>
+                    <input type="text" id="serviceName" readonly>
+                </div>
+                
+                <div class="form-group">
+                    <label>Выберите дату:</label>
+                    <input type="date" id="bookingDate" min="">
+                </div>
+                
+                <div class="form-group">
+                    <label>Выберите время:</label>
+                    <div class="time-slots" id="timeSlots"></div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Ваше имя:</label>
+                    <input type="text" id="clientName" placeholder="Введите ваше имя">
+                </div>
+                
+                <div class="form-group">
+                    <label>Телефон:</label>
+                    <input type="tel" id="clientPhone" placeholder="+7 (___) ___-__-__">
+                </div>
+                
+                <div class="form-group">
+                    <label>Комментарий (необязательно):</label>
+                    <textarea id="clientComment" rows="3" placeholder="Дополнительная информация"></textarea>
+                </div>
+                
+                <button class="submit-btn" onclick="submitBooking()">Записаться</button>
+            </div>
+            
+            <div class="success-message" id="successMessage">
+                <div class="success-icon">✅</div>
+                <h3>Вы успешно записаны!</h3>
+                <p>Мы отправили подтверждение в личные сообщения</p>
+                <button class="submit-btn" onclick="closeModal()" style="margin-top: 20px;">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация VK Bridge
+        const vkBridge = window.VKBridge;
+        let currentUser = null;
+        let selectedService = null;
+        let selectedTime = null;
+        
+        // Пример данных об услугах (в реальном приложении загружаются с сервера)
+        const services = [
+            {
+                id: 1,
+                name: 'Стрижка мужская',
+                price: '800 ₽',
+                duration: '45 мин'
+            },
+            {
+                id: 2,
+                name: 'Стрижка женская',
+                price: '1200 ₽',
+                duration: '60 мин'
+            },
+            {
+                id: 3,
+                name: 'Окрашивание волос',
+                price: '2500 ₽',
+                duration: '120 мин'
+            },
+            {
+                id: 4,
+                name: 'Маникюр',
+                price: '1000 ₽',
+                duration: '60 мин'
+            },
+            {
+                id: 5,
+                name: 'Педикюр',
+                price: '1200 ₽',
+                duration: '75 мин'
+            }
+        ];
+        
+        // Доступные временные слоты
+        const timeSlots = [
+            '09:00', '10:00', '11:00', '12:00', 
+            '13:00', '14:00', '15:00', '16:00', 
+            '17:00', '18:00', '19:00'
+        ];
+        
+        // Инициализация приложения
+        async function init() {
+            try {
+                // Получаем информацию о пользователе
+                currentUser = await vkBridge.getUser();
+                console.log('User:', currentUser);
+                
+                // Устанавливаем минимальную дату (сегодня)
+                const today = new Date().toISOString().split('T')[0];
+                document.getElementById('bookingDate').min = today;
+                
+                // Загружаем услуги
+                loadServices();
+                
+                // Загружаем мои записи
+                loadMyBookings();
+                
+            } catch (error) {
+                console.error('Error initializing app:', error);
+                alert('Ошибка загрузки. Пожалуйста, обновите страницу.');
+            }
+        }
+        
+        // Загрузка списка услуг
+        function loadServices() {
+            const container = document.getElementById('servicesList');
+            container.innerHTML = '';
+            
+            services.forEach(service => {
+                const card = document.createElement('div');
+                card.className = 'service-card';
+                card.onclick = () => openBookingModal(service);
+                
+                card.innerHTML = `
+                    <div class="service-name">${service.name}</div>
+                    <div class="service-price">${service.price}</div>
+                    <div class="service-duration">⏱ ${service.duration}</div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        // Открыть модальное окно записи
+        function openBookingModal(service) {
+            selectedService = service;
+            selectedTime = null;
+            
+            document.getElementById('serviceName').value = service.name;
+            document.getElementById('bookingForm').style.display = 'block';
+            document.getElementById('successMessage').classList.remove('active');
+            document.getElementById('bookingModal').classList.add('active');
+            
+            // Генерируем временные слоты
+            generateTimeSlots();
+        }
+        
+        // Закрыть модальное окно
+        function closeModal() {
+            document.getElementById('bookingModal').classList.remove('active');
+            // Очищаем форму
+            document.getElementById('clientName').value = '';
+            document.getElementById('clientPhone').value = '';
+            document.getElementById('clientComment').value = '';
+            document.getElementById('bookingDate').value = '';
+        }
+        
+        // Генерация временных слотов
+        function generateTimeSlots() {
+            const container = document.getElementById('timeSlots');
+            container.innerHTML = '';
+            
+            timeSlots.forEach(time => {
+                const slot = document.createElement('div');
+                slot.className = 'time-slot';
+                slot.textContent = time;
+                slot.onclick = () => selectTime(slot, time);
+                container.appendChild(slot);
+            });
+        }
+        
+        // Выбор времени
+        function selectTime(element, time) {
+            if (element.classList.contains('disabled')) return;
+            
+            // Снимаем выделение со всех слотов
+            document.querySelectorAll('.time-slot').forEach(slot => {
+                slot.classList.remove('selected');
+            });
+            
+            // Выделяем выбранный
+            element.classList.add('selected');
+            selectedTime = time;
+        }
+        
+        // Отправка записи
+        async function submitBooking() {
+            const date = document.getElementById('bookingDate').value;
+            const name = document.getElementById('clientName').value.trim();
+            const phone = document.getElementById('clientPhone').value.trim();
+            const comment = document.getElementById('clientComment').value.trim();
+            
+            // Валидация
+            if (!date) {
+                alert('Пожалуйста, выберите дату');
+                return;
+            }
+            
+            if (!selectedTime) {
+                alert('Пожалуйста, выберите время');
+                return;
+            }
+            
+            if (!name) {
+                alert('Пожалуйста, введите ваше имя');
+                return;
+            }
+            
+            if (!phone) {
+                alert('Пожалуйста, введите номер телефона');
+                return;
+            }
+            
+            // Формируем данные записи
+            const bookingData = {
+                serviceId: selectedService.id,
+                serviceName: selectedService.name,
+                date: date,
+                time: selectedTime,
+                clientName: name,
+                clientPhone: phone,
+                clientComment: comment,
+                userId: currentUser ? currentUser.id : null,
+                timestamp: new Date().toISOString()
+            };
+            
+            try {
+                // В реальном приложении здесь будет запрос к серверу
+                // const response = await fetch('/api/bookings', {
+                //     method: 'POST',
+                //     headers: { 'Content-Type': 'application/json' },
+                //     body: JSON.stringify(bookingData)
+                // });
+                
+                // Для демонстрации сохраняем в localStorage
+                saveBooking(bookingData);
+                
+                // Показываем сообщение об успехе
+                document.getElementById('bookingForm').style.display = 'none';
+                document.getElementById('successMessage').classList.add('active');
+                
+                // Обновляем список записей
+                loadMyBookings();
+                
+                // Отправляем уведомление через VK API (в реальном приложении)
+                sendNotification(bookingData);
+                
+            } catch (error) {
+                console.error('Error submitting booking:', error);
+                alert('Произошла ошибка. Попробуйте позже.');
+            }
+        }
+        
+        // Сохранение записи (демо)
+        function saveBooking(booking) {
+            let bookings = JSON.parse(localStorage.getItem('bookings') || '[]');
+            bookings.push(booking);
+            localStorage.setItem('bookings', JSON.stringify(bookings));
+        }
+        
+        // Загрузка моих записей
+        function loadMyBookings() {
+            const bookings = JSON.parse(localStorage.getItem('bookings') || '[]');
+            const container = document.getElementById('bookingsList');
+            const myBookingsSection = document.getElementById('myBookings');
+            
+            if (bookings.length === 0) {
+                myBookingsSection.style.display = 'none';
+                return;
+            }
+            
+            myBookingsSection.style.display = 'block';
+            container.innerHTML = '';
+            
+            // Сортируем по дате (новые сверху)
+            bookings.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            
+            bookings.forEach((booking, index) => {
+                const card = document.createElement('div');
+                card.className = 'booking-card';
+                
+                const dateObj = new Date(booking.date);
+                const formattedDate = dateObj.toLocaleDateString('ru-RU', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                });
+                
+                card.innerHTML = `
+                    <div class="booking-date">📅 ${formattedDate} в ${booking.time}</div>
+                    <div class="booking-service">${booking.serviceName}</div>
+                    <div class="booking-service">👤 ${booking.clientName}</div>
+                    <div class="booking-service">📞 ${booking.clientPhone}</div>
+                    ${booking.clientComment ? `<div class="booking-service">💬 ${booking.clientComment}</div>` : ''}
+                    <button class="cancel-btn" onclick="cancelBooking(${index})">Отменить запись</button>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        // Отмена записи
+        function cancelBooking(index) {
+            if (!confirm('Вы уверены, что хотите отменить запись?')) return;
+            
+            let bookings = JSON.parse(localStorage.getItem('bookings') || '[]');
+            bookings.splice(index, 1);
+            localStorage.setItem('bookings', JSON.stringify(bookings));
+            
+            loadMyBookings();
+            alert('Запись отменена');
+        }
+        
+        // Отправка уведомления (демо)
+        function sendNotification(booking) {
+            console.log('Sending notification for booking:', booking);
+            // В реальном приложении здесь будет вызов VK API
+            // vkBridge.sendMessage({
+            //     user_id: currentUser.id,
+            //     message: `Вы записаны на ${booking.serviceName} на ${booking.date} в ${booking.time}`
+            // });
+        }
+        
+        // Запуск приложения
+        init();
+    </script>
+</body>
+</html>
